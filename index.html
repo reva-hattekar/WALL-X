@@ -1,222 +1,399 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
 <meta name="viewport"
-content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-
-<title>Rover Controller</title>
+      content="width=device-width, initial-scale=1.0">
+<title>CRACK_ROVER Controller</title>
 
 <style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: #111722;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  padding: 25px 15px;
-  user-select: none;
+* {
+    box-sizing: border-box;
 }
 
-h1 { letter-spacing: 3px; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #10141c;
+    color: #f4f5f7;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
 
-#status {
-  color: #ffb84d;
-  margin: 15px;
+.container {
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+}
+
+h1 {
+    letter-spacing: 3px;
+    margin-bottom: 5px;
+}
+
+.subtitle {
+    color: #8993a5;
+    font-size: 13px;
+    margin-bottom: 25px;
+}
+
+.status {
+    padding: 12px;
+    border-radius: 10px;
+    background: #202938;
+    color: #f5c76b;
+    margin-bottom: 20px;
+    font-size: 14px;
 }
 
 button {
-  background: #168cba;
-  color: white;
-  border: none;
-  padding: 14px 25px;
-  border-radius: 12px;
-  font-size: 16px;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 22px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
 }
 
-#joystick {
-  width: min(82vw, 340px);
-  height: min(82vw, 340px);
-  max-height: 340px;
-  max-width: 340px;
-  margin: 35px auto 20px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #29364a, #1b2636);
-  border: 2px solid #52647d;
-  position: relative;
-  touch-action: none;
+.connect {
+    background: #66d9c2;
+    color: #10141c;
+    width: 100%;
 }
 
-#stick {
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #26b9e9, #08769f);
-  border: 3px solid #8be3ff;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  box-shadow: 0 5px 20px #0008;
+.emergency {
+    background: #ef515d;
+    color: white;
+    width: 100%;
+    margin-top: 20px;
 }
 
-#values {
-  color: #a8bed4;
-  font-size: 14px;
+.joystick-area {
+    width: 280px;
+    height: 280px;
+    max-width: 85vw;
+    max-height: 85vw;
+    margin: 30px auto;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        #283448 0%,
+        #1c2635 65%,
+        #141c29 100%
+    );
+    border: 2px solid #526176;
+    position: relative;
+    touch-action: none;
+    user-select: none;
 }
 
-#stop {
-  background: #c33b43;
-  width: 130px;
-  margin-top: 12px;
+.direction {
+    position: absolute;
+    color: #8492a7;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.up { top: 12px; left: 50%; transform: translateX(-50%); }
+.down { bottom: 12px; left: 50%; transform: translateX(-50%); }
+.left { left: 12px; top: 50%; transform: translateY(-50%); }
+.right { right: 12px; top: 50%; transform: translateY(-50%); }
+
+.knob {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(145deg, #75e7d1, #35a995);
+    box-shadow: 0 6px 22px #0008;
+    pointer-events: none;
+}
+
+.readout {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    color: #aab5c6;
+    font-size: 14px;
+}
+
+.readout strong {
+    color: #66d9c2;
+}
+
+.note {
+    color: #7f8a9c;
+    font-size: 12px;
+    margin-top: 18px;
 }
 </style>
 </head>
 
 <body>
 
-<h1>ROVER CONTROL</h1>
+<div class="container">
 
-<p id="status">Disconnected</p>
+    <h1>CRACK_ROVER</h1>
+    <div class="subtitle">WIRELESS ROVER CONTROL</div>
 
-<button id="connect">CONNECT TO ROVER</button>
+    <div class="status" id="status">
+        Not connected
+    </div>
 
-<div id="joystick">
-  <div id="stick"></div>
+    <button class="connect" id="connectBtn">
+        CONNECT TO ROVER
+    </button>
+
+    <div class="joystick-area" id="joystick">
+
+        <span class="direction up">FORWARD</span>
+        <span class="direction down">BACKWARD</span>
+        <span class="direction left">LEFT</span>
+        <span class="direction right">RIGHT</span>
+
+        <div class="knob" id="knob"></div>
+    </div>
+
+    <div class="readout">
+        <div>X: <strong id="xValue">0</strong></div>
+        <div>Y: <strong id="yValue">0</strong></div>
+    </div>
+
+    <button class="emergency" id="stopBtn">
+        EMERGENCY STOP
+    </button>
+
+    <div class="note">
+        Release the joystick to stop.
+        Keep the rover's wheels clear during initial testing.
+    </div>
+
 </div>
-
-<div id="values">X: 0 | Y: 0</div>
-
-<button id="stop">EMERGENCY STOP</button>
 
 <script>
 const SERVICE_UUID =
-  "12345678-1234-1234-1234-1234567890ab";
+    "12345678-1234-1234-1234-1234567890ab";
 
 const CHARACTERISTIC_UUID =
-  "abcd1234-5678-1234-5678-abcdef123456";
+    "abcd1234-5678-1234-5678-abcdef123456";
 
-let characteristic = null;
-let active = false;
-let x = 0, y = 0;
-let sendTimer = null;
+const statusBox = document.getElementById("status");
+const connectBtn = document.getElementById("connectBtn");
+const stopBtn = document.getElementById("stopBtn");
 
 const joystick = document.getElementById("joystick");
-const stick = document.getElementById("stick");
-const statusText = document.getElementById("status");
+const knob = document.getElementById("knob");
 
-async function connectBLE() {
-  try {
-    const device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [SERVICE_UUID] }]
-    });
+const xValue = document.getElementById("xValue");
+const yValue = document.getElementById("yValue");
 
-    device.addEventListener("gattserverdisconnected", () => {
-      active = false;
-      characteristic = null;
-      resetJoystick();
-      statusText.textContent = "Disconnected";
-    });
+let device = null;
+let server = null;
+let characteristic = null;
 
-    const server = await device.gatt.connect();
-    const service = await server.getPrimaryService(SERVICE_UUID);
+let x = 0;
+let y = 0;
 
-    characteristic =
-      await service.getCharacteristic(CHARACTERISTIC_UUID);
+let pointerActive = false;
+let writePending = false;
+let emergencyStopped = false;
 
-    active = true;
-    statusText.textContent = "Connected to " + device.name;
+const MAX_DISTANCE = 85;
 
-  } catch (error) {
-    statusText.textContent = "Connection failed: " + error.message;
-  }
+function setStatus(message, color = "#f5c76b") {
+    statusBox.textContent = message;
+    statusBox.style.color = color;
 }
 
-async function sendValues() {
-  if (!active || !characteristic) return;
+async function connectBLE() {
 
-  const message = new TextEncoder().encode(`${x},${y}`);
+    if (!navigator.bluetooth) {
+        setStatus("Web Bluetooth unavailable. Use Chrome over HTTPS.",
+                  "#ef515d");
+        return;
+    }
 
-  try {
-    await characteristic.writeValue(message);
-  } catch (error) {
-    statusText.textContent = "BLE communication error";
-    active = false;
-  }
+    try {
+        setStatus("Searching for rover...");
+
+        device = await navigator.bluetooth.requestDevice({
+            filters: [{ name: "CRACK_ROVER" }],
+            optionalServices: [SERVICE_UUID]
+        });
+
+        device.addEventListener(
+            "gattserverdisconnected",
+            handleDisconnect
+        );
+
+        setStatus("Connecting...");
+
+        server = await device.gatt.connect();
+
+        const service =
+            await server.getPrimaryService(SERVICE_UUID);
+
+        characteristic =
+            await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+        emergencyStopped = false;
+
+        setStatus("Connected to CRACK_ROVER", "#66d9c2");
+
+        connectBtn.textContent = "CONNECTED";
+
+    } catch (error) {
+        console.error(error);
+        setStatus("Connection failed: " + error.message, "#ef515d");
+    }
+}
+
+function handleDisconnect() {
+    characteristic = null;
+    server = null;
+    emergencyStopped = true;
+
+    x = 0;
+    y = 0;
+    updateDisplay();
+
+    setStatus("Disconnected from rover", "#ef515d");
+    connectBtn.textContent = "RECONNECT";
+}
+
+function updateDisplay() {
+    xValue.textContent = x;
+    yValue.textContent = y;
 }
 
 function updateJoystick(event) {
-  const rect = joystick.getBoundingClientRect();
 
-  const centerX = rect.width / 2;
-  const centerY = rect.height / 2;
+    if (!pointerActive || emergencyStopped) return;
 
-  const dx = event.clientX - rect.left - centerX;
-  const dy = event.clientY - rect.top - centerY;
+    const rect = joystick.getBoundingClientRect();
 
-  const maxRadius = centerX - 48;
-  const distance = Math.hypot(dx, dy);
-  const scale = distance > maxRadius
-    ? maxRadius / distance : 1;
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
 
-  const px = dx * scale;
-  const py = dy * scale;
+    let dx = event.clientX - centerX;
+    let dy = event.clientY - centerY;
 
-  stick.style.left = `${centerX + px}px`;
-  stick.style.top = `${centerY + py}px`;
+    const distance = Math.sqrt(dx * dx + dy * dy);
 
-  x = Math.round(px / maxRadius * 100);
-  y = Math.round(-py / maxRadius * 100);
+    if (distance > MAX_DISTANCE) {
+        const scale = MAX_DISTANCE / distance;
+        dx *= scale;
+        dy *= scale;
+    }
 
-  if (Math.abs(x) < 8) x = 0;
-  if (Math.abs(y) < 8) y = 0;
+    // X: right positive, left negative
+    // Y: forward positive, backward negative
 
-  document.getElementById("values").textContent =
-    `X: ${x} | Y: ${y}`;
+    x = Math.round((dx / MAX_DISTANCE) * 100);
+    y = Math.round((-dy / MAX_DISTANCE) * 100);
 
-  sendValues();
+    knob.style.left =
+        `calc(50% + ${dx}px)`;
+
+    knob.style.top =
+        `calc(50% + ${dy}px)`;
+
+    updateDisplay();
 }
 
-function resetJoystick() {
-  x = 0;
-  y = 0;
+function releaseJoystick() {
 
-  stick.style.left = "50%";
-  stick.style.top = "50%";
+    pointerActive = false;
 
-  document.getElementById("values").textContent =
-    "X: 0 | Y: 0";
+    x = 0;
+    y = 0;
 
-  sendValues();
+    knob.style.left = "50%";
+    knob.style.top = "50%";
+
+    updateDisplay();
 }
 
 joystick.addEventListener("pointerdown", event => {
-  joystick.setPointerCapture(event.pointerId);
-  updateJoystick(event);
-});
 
-joystick.addEventListener("pointermove", event => {
-  if (joystick.hasPointerCapture(event.pointerId)) {
+    if (!characteristic || emergencyStopped) return;
+
+    pointerActive = true;
+    joystick.setPointerCapture(event.pointerId);
+
     updateJoystick(event);
-  }
 });
 
-joystick.addEventListener("pointerup", resetJoystick);
-joystick.addEventListener("pointercancel", resetJoystick);
+joystick.addEventListener("pointermove", updateJoystick);
 
-document.getElementById("connect")
-  .addEventListener("click", connectBLE);
+joystick.addEventListener("pointerup", releaseJoystick);
 
-document.getElementById("stop")
-  .addEventListener("click", resetJoystick);
+joystick.addEventListener("pointercancel", releaseJoystick);
 
-window.addEventListener("blur", resetJoystick);
+joystick.addEventListener("lostpointercapture", releaseJoystick);
 
-// Periodically send a heartbeat, including at joystick centre.
-sendTimer = setInterval(sendValues, 100);
+
+// Send only one BLE write at a time.
+// The loop always reads the latest joystick values.
+
+async function sendCommand() {
+
+    if (!characteristic || writePending) return;
+
+    writePending = true;
+
+    try {
+
+        const message = `${x},${y}`;
+        const bytes = new TextEncoder().encode(message);
+
+        if (characteristic.writeValueWithoutResponse) {
+            await characteristic.writeValueWithoutResponse(bytes);
+        } else {
+            await characteristic.writeValue(bytes);
+        }
+
+    } catch (error) {
+
+        console.error("BLE write error:", error);
+
+        if (device && device.gatt.connected) {
+            device.gatt.disconnect();
+        }
+
+    } finally {
+        writePending = false;
+    }
+}
+
+
+// Send at 100 ms intervals, never overlapping writes.
+setInterval(sendCommand, 100);
+
+
+function emergencyStop() {
+
+    emergencyStopped = true;
+
+    releaseJoystick();
+
+    // Immediately attempt to send neutral command.
+    sendCommand();
+
+    setStatus("Emergency stop requested", "#ef515d");
+}
+
+stopBtn.addEventListener("click", emergencyStop);
+
+connectBtn.addEventListener("click", connectBLE);
+
 </script>
 
 </body>
