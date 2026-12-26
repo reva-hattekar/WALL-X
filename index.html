@@ -3,8 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
-      content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CRACK_ROVER Controller</title>
 
 <style>
@@ -57,19 +56,29 @@ button {
     font-size: 15px;
     font-weight: bold;
     cursor: pointer;
+    width: 100%;
 }
 
 .connect {
     background: #66d9c2;
     color: #10141c;
-    width: 100%;
 }
 
 .emergency {
     background: #ef515d;
     color: white;
-    width: 100%;
     margin-top: 20px;
+}
+
+.reset {
+    background: #34445b;
+    color: white;
+    margin-top: 10px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .joystick-area {
@@ -96,12 +105,32 @@ button {
     color: #8492a7;
     font-size: 12px;
     font-weight: bold;
+    pointer-events: none;
 }
 
-.up { top: 12px; left: 50%; transform: translateX(-50%); }
-.down { bottom: 12px; left: 50%; transform: translateX(-50%); }
-.left { left: 12px; top: 50%; transform: translateY(-50%); }
-.right { right: 12px; top: 50%; transform: translateY(-50%); }
+.up {
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.down {
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.left {
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.right {
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+}
 
 .knob {
     width: 90px;
@@ -126,6 +155,18 @@ button {
 
 .readout strong {
     color: #66d9c2;
+}
+
+.speed-control {
+    margin-top: 25px;
+    text-align: left;
+    color: #aab5c6;
+}
+
+.speed-control input {
+    width: 100%;
+    margin-top: 12px;
+    accent-color: #66d9c2;
 }
 
 .note {
@@ -166,8 +207,27 @@ button {
         <div>Y: <strong id="yValue">0</strong></div>
     </div>
 
+    <div class="speed-control">
+        <label for="speed">
+            MAX SPEED: <strong id="speedValue">40%</strong>
+        </label>
+
+        <input
+            type="range"
+            id="speed"
+            min="20"
+            max="100"
+            value="40"
+            step="5"
+        >
+    </div>
+
     <button class="emergency" id="stopBtn">
         EMERGENCY STOP
+    </button>
+
+    <button class="reset" id="resetBtn" disabled>
+        RESET CONTROLS
     </button>
 
     <div class="note">
@@ -178,15 +238,22 @@ button {
 </div>
 
 <script>
+
+// ---------------- BLE CONFIGURATION ----------------
+
 const SERVICE_UUID =
     "12345678-1234-1234-1234-1234567890ab";
 
 const CHARACTERISTIC_UUID =
     "abcd1234-5678-1234-5678-abcdef123456";
 
+
+// ---------------- ELEMENTS ----------------
+
 const statusBox = document.getElementById("status");
 const connectBtn = document.getElementById("connectBtn");
 const stopBtn = document.getElementById("stopBtn");
+const resetBtn = document.getElementById("resetBtn");
 
 const joystick = document.getElementById("joystick");
 const knob = document.getElementById("knob");
@@ -194,33 +261,88 @@ const knob = document.getElementById("knob");
 const xValue = document.getElementById("xValue");
 const yValue = document.getElementById("yValue");
 
+const speedSlider = document.getElementById("speed");
+const speedValue = document.getElementById("speedValue");
+
+
+// ---------------- STATE ----------------
+
 let device = null;
 let server = null;
 let characteristic = null;
 
+let rawX = 0;
+let rawY = 0;
+
 let x = 0;
 let y = 0;
 
+let speed = 40;
+
 let pointerActive = false;
-let writePending = false;
 let emergencyStopped = false;
 
+let writePending = false;
+let pendingCommand = null;
+
 const MAX_DISTANCE = 85;
+
+
+// ---------------- STATUS ----------------
 
 function setStatus(message, color = "#f5c76b") {
     statusBox.textContent = message;
     statusBox.style.color = color;
 }
 
+function updateDisplay() {
+    xValue.textContent = x;
+    yValue.textContent = y;
+}
+
+
+// ---------------- SPEED CONTROL ----------------
+
+function applySpeed() {
+
+    x = Math.round(rawX * speed / 100);
+    y = Math.round(rawY * speed / 100);
+
+    updateDisplay();
+
+    queueCommand();
+}
+
+speedSlider.addEventListener("input", () => {
+
+    speed = Number(speedSlider.value);
+
+    speedValue.textContent = speed + "%";
+
+    if (pointerActive) {
+        applySpeed();
+    }
+});
+
+
+// ---------------- BLE CONNECTION ----------------
+
 async function connectBLE() {
 
     if (!navigator.bluetooth) {
-        setStatus("Web Bluetooth unavailable. Use Chrome over HTTPS.",
-                  "#ef515d");
+
+        setStatus(
+            "Web Bluetooth unavailable. Use Chrome over HTTPS.",
+            "#ef515d"
+        );
+
         return;
     }
 
     try {
+
+        connectBtn.disabled = true;
+
         setStatus("Searching for rover...");
 
         device = await navigator.bluetooth.requestDevice({
@@ -245,33 +367,55 @@ async function connectBLE() {
 
         emergencyStopped = false;
 
-        setStatus("Connected to CRACK_ROVER", "#66d9c2");
+        resetBtn.disabled = true;
 
         connectBtn.textContent = "CONNECTED";
 
+        setStatus("Connected to CRACK_ROVER", "#66d9c2");
+
+        releaseJoystick();
+
+        queueCommand();
+
     } catch (error) {
+
         console.error(error);
-        setStatus("Connection failed: " + error.message, "#ef515d");
+
+        setStatus(
+            "Connection failed: " + error.message,
+            "#ef515d"
+        );
+
+    } finally {
+
+        connectBtn.disabled = false;
     }
 }
 
+
+// ---------------- DISCONNECT ----------------
+
 function handleDisconnect() {
+
     characteristic = null;
     server = null;
+
     emergencyStopped = true;
 
-    x = 0;
-    y = 0;
-    updateDisplay();
+    pendingCommand = null;
+    writePending = false;
+
+    releaseJoystick();
+
+    resetBtn.disabled = true;
+
+    connectBtn.textContent = "RECONNECT";
 
     setStatus("Disconnected from rover", "#ef515d");
-    connectBtn.textContent = "RECONNECT";
 }
 
-function updateDisplay() {
-    xValue.textContent = x;
-    yValue.textContent = y;
-}
+
+// ---------------- JOYSTICK ----------------
 
 function updateJoystick(event) {
 
@@ -288,29 +432,33 @@ function updateJoystick(event) {
     const distance = Math.sqrt(dx * dx + dy * dy);
 
     if (distance > MAX_DISTANCE) {
+
         const scale = MAX_DISTANCE / distance;
+
         dx *= scale;
         dy *= scale;
     }
 
-    // X: right positive, left negative
-    // Y: forward positive, backward negative
+    // Right = positive X
+    // Left = negative X
+    // Down = positive Y (forward)
 
-    x = Math.round((dx / MAX_DISTANCE) * 100);
-    y = Math.round((-dy / MAX_DISTANCE) * 100);
+    rawX = Math.round((dx / MAX_DISTANCE) * 100);
+    rawY = Math.round((dy / MAX_DISTANCE) * 100);
 
-    knob.style.left =
-        `calc(50% + ${dx}px)`;
+    knob.style.left = `calc(50% + ${dx}px)`;
+    knob.style.top = `calc(50% + ${dy}px)`;
 
-    knob.style.top =
-        `calc(50% + ${dy}px)`;
-
-    updateDisplay();
+    applySpeed();
 }
+
 
 function releaseJoystick() {
 
     pointerActive = false;
+
+    rawX = 0;
+    rawY = 0;
 
     x = 0;
     y = 0;
@@ -319,13 +467,17 @@ function releaseJoystick() {
     knob.style.top = "50%";
 
     updateDisplay();
+
+    queueCommand();
 }
+
 
 joystick.addEventListener("pointerdown", event => {
 
     if (!characteristic || emergencyStopped) return;
 
     pointerActive = true;
+
     joystick.setPointerCapture(event.pointerId);
 
     updateJoystick(event);
@@ -340,43 +492,76 @@ joystick.addEventListener("pointercancel", releaseJoystick);
 joystick.addEventListener("lostpointercapture", releaseJoystick);
 
 
-// Send only one BLE write at a time.
-// The loop always reads the latest joystick values.
+// ---------------- BLE COMMAND QUEUE ----------------
 
-async function sendCommand() {
+// Keep only the newest command.
+// Never create overlapping BLE writes.
 
-    if (!characteristic || writePending) return;
+function queueCommand() {
+
+    if (!characteristic) return;
+
+    pendingCommand = emergencyStopped
+        ? "0,0"
+        : `${x},${y}`;
+
+    processCommand();
+}
+
+
+async function processCommand() {
+
+    if (writePending || !characteristic || pendingCommand === null) {
+        return;
+    }
 
     writePending = true;
 
     try {
 
-        const message = `${x},${y}`;
-        const bytes = new TextEncoder().encode(message);
+        while (pendingCommand !== null && characteristic) {
 
-        if (characteristic.writeValueWithoutResponse) {
+            const command = pendingCommand;
+
+            pendingCommand = null;
+
+            const bytes = new TextEncoder().encode(command);
+
             await characteristic.writeValueWithoutResponse(bytes);
-        } else {
-            await characteristic.writeValue(bytes);
         }
 
     } catch (error) {
 
         console.error("BLE write error:", error);
 
-        if (device && device.gatt.connected) {
+        if (device?.gatt.connected) {
             device.gatt.disconnect();
         }
 
     } finally {
+
         writePending = false;
+
+        if (pendingCommand !== null && characteristic) {
+            processCommand();
+        }
     }
 }
 
 
-// Send at 100 ms intervals, never overlapping writes.
-setInterval(sendCommand, 100);
+// Send current command every 100 ms.
+// ESP32 timeout is the backup failsafe.
 
+setInterval(() => {
+
+    if (!characteristic) return;
+
+    queueCommand();
+
+}, 100);
+
+
+// ---------------- EMERGENCY STOP ----------------
 
 function emergencyStop() {
 
@@ -384,13 +569,40 @@ function emergencyStop() {
 
     releaseJoystick();
 
-    // Immediately attempt to send neutral command.
-    sendCommand();
+    // Queue zero even if another write is pending.
+    pendingCommand = "0,0";
 
-    setStatus("Emergency stop requested", "#ef515d");
+    processCommand();
+
+    resetBtn.disabled = false;
+
+    setStatus("EMERGENCY STOP ACTIVE", "#ef515d");
 }
 
 stopBtn.addEventListener("click", emergencyStop);
+
+
+// ---------------- RESET ----------------
+
+resetBtn.addEventListener("click", () => {
+
+    if (!characteristic || !device?.gatt.connected) {
+        return;
+    }
+
+    releaseJoystick();
+
+    emergencyStopped = false;
+
+    resetBtn.disabled = true;
+
+    queueCommand();
+
+    setStatus("Connected to CRACK_ROVER", "#66d9c2");
+});
+
+
+// ---------------- CONNECT BUTTON ----------------
 
 connectBtn.addEventListener("click", connectBLE);
 
