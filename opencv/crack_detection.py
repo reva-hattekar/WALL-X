@@ -104,7 +104,7 @@ print("Total contours detected:", len(contours))
 
 
 # --------------------------------------------------
-# 8. FILTER CONTOURS BY AREA
+# 8. FILTER CONTOURS BY LENGTH
 # --------------------------------------------------
 
 filtered_image = image.copy()
@@ -113,10 +113,17 @@ valid_contours = []
 
 for contour in contours:
 
-    area = cv2.contourArea(contour)
+    # Calculate contour perimeter
+    perimeter = cv2.arcLength(contour, False)
 
-    # Ignore very small regions
-    if area > 10:
+    # Calculate bounding rectangle
+    x, y, w, h = cv2.boundingRect(contour)
+
+    # Calculate aspect ratio
+    aspect_ratio = max(w, h) / (min(w, h) + 1e-5)
+
+    # Keep sufficiently long structures
+    if perimeter > 40 and aspect_ratio > 2:
 
         valid_contours.append(contour)
 
@@ -128,8 +135,8 @@ for contour in contours:
             2
         )
 
+print("Total contours detected:", len(contours))
 print("Contours after filtering:", len(valid_contours))
-
 
 # --------------------------------------------------
 # 9. SAVE OUTPUTS
