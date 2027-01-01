@@ -65,17 +65,25 @@ cleaned = cv2.morphologyEx(
 
 edges = cv2.Canny(
     blurred,
-    50,
-    150
+    30,
+    100
 )
 
 
 # --------------------------------------------------
-# 7. CONTOUR DETECTION
+# 7. CONNECT BROKEN EDGE SEGMENTS
 # --------------------------------------------------
 
+
+connected_edges = cv2.morphologyEx(
+    edges,
+    cv2.MORPH_CLOSE,
+    kernel,
+    iterations=1
+)
+
 contours, hierarchy = cv2.findContours(
-    cleaned,
+    connected_edges,
     cv2.RETR_EXTERNAL,
     cv2.CHAIN_APPROX_SIMPLE
 )
@@ -135,6 +143,7 @@ cv2.imwrite("opencv/outputs/cleaned.jpg", cleaned)
 cv2.imwrite("opencv/outputs/canny_edges.jpg", edges)
 cv2.imwrite("opencv/outputs/all_contours.jpg", contour_image)
 cv2.imwrite("opencv/outputs/filtered_contours.jpg", filtered_image)
+cv2.imwrite("opencv/outputs/connected_edges.jpg", connected_edges)
 
 
 # --------------------------------------------------
@@ -148,6 +157,7 @@ cv2.imshow("Cleaned", cleaned)
 cv2.imshow("Canny Edges", edges)
 cv2.imshow("All Contours", contour_image)
 cv2.imshow("Filtered Contours", filtered_image)
+cv2.imshow("Connected Edges", connected_edges)
 
 cv2.waitKey(0)
 cv2.destroyAllWindows()
